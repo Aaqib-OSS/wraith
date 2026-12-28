@@ -719,6 +719,35 @@ export function setIndexerNetworkState(network: Network, state: IndexerNetworkSt
 }
 
 /**
+ * Linq webhook events counted by outcome.
+ *
+ * Four mutually exclusive outcomes, covering every code path in the handler:
+ *
+ * - `accepted`           — signature verified, order found, reconciled.
+ * - `bad_signature`      — HMAC did not match; body was not read further.
+ * - `unknown_order`      — signature OK but the orderId was in neither table.
+ * - `reconcile_failed`   — an exception during reconciliation; order state
+ *                          may be stale until the next poll catches it up.
+ *
+ * `outcome` is bounded: it is drawn from this four-value set only.
+ * Never label by order id, amount, event type, or provider message.
+ */
+export const LINQ_WEBHOOK_OUTCOMES = [
+  "accepted",
+  "bad_signature",
+  "unknown_order",
+  "reconcile_failed",
+] as const;
+export type LinqWebhookOutcome = (typeof LINQ_WEBHOOK_OUTCOMES)[number];
+
+export const linqWebhookEventsTotal = new Counter({
+  name: "linq_webhook_events_total",
+  help: "Linq webhook events counted by outcome",
+  labelNames: ["outcome"] as const,
+  registers: [registry],
+});
+
+/**
  * Webhook `amountNGN` values discarded at the router.
  *
  * The event's status is still applied when this fires, so this counts lost
